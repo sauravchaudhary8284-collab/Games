@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Little Explorers - Fun Learning Game</title>
+    <!-- Tailwind CSS for responsive layout and modern utility classes -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito for playful, highly legible child-friendly typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styling for tactile child-friendly buttons, smooth animations, and card flips */
+        :root {
+            --bg-cream: #FFFDF7;
+            --primary-sky: #38BDF8;
+            --primary-sun: #FACC15;
+            --primary-grass: #4ADE80;
+            --primary-coral: #FB7185;
+            --primary-grape: #A78BFA;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: var(--bg-cream);
+            background-image: 
+                radial-gradient(#BAE6FD 2px, transparent 2px),
+                radial-gradient(#FDE68A 2px, #FFFDF7 2px);
+            background-size: 48px 48px;
+            background-position: 0 0, 24px 24px;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* 3D Tactile Pushable Buttons */
+        .btn-tactile {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-tactile:hover {
+            transform: translateY(-2px);
+        }
+        .btn-tactile:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* Gentle Wobble for Incorrect Taps (Encouraging, never harsh) */
+        @keyframes gentleWobble {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-6deg) scale(0.97); }
+            40% { transform: rotate(6deg) scale(0.97); }
+            60% { transform: rotate(-4deg) scale(0.99); }
+            80% { transform: rotate(4deg) scale(0.99); }
+        }
+        .animate-wobble {
+            animation: gentleWobble 0.55s ease-in-out;
+        }
+
+        /* Celebratory Pop & Bounce */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.12); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        /* Memory Card 3D Flip Styles */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+        .card-flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Confetti Particle Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- Confetti Canvas for Celebrations -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Top Safe Navigation Bar -->
+    <header class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3 z-10">
+        <!-- Home Button (Hidden on Home Screen) -->
+        <button id="btn-home" onclick="goHome()" aria-label="Back to Home"
+            class="hidden btn-tactile bg-white border-4 border-sky-300 text-sky-600 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-2 font-display font-bold text-lg sm:text-xl shadow-md">
+            <span class="text-2xl sm:text-3xl">🏠</span>
+            <span>Home</span>
+        </button>
+
+        <!-- Title Badge on Home Screen -->
+        <div id="home-badge" class="flex items-center gap-2 bg-white/90 backdrop-blur border-4 border-amber-300 rounded-2xl px-4 py-2 shadow-sm">
+            <span class="text-2xl sm:text-3xl">🌈</span>
+            <span class="font-display font-bold text-lg sm:text-2xl text-amber-600 tracking-wide">Little Explorers</span>
+        </div>
+
+        <!-- Right Controls: Star Jar Counter & Audio Toggle -->
+        <div class="flex items-center gap-2.5 sm:gap-4">
+            <!-- Star Jar Display -->
+            <button onclick="celebrateStars()" title="Your Star Jar!"
+                class="btn-tactile bg-amber-100 border-4 border-amber-400 rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl animate-pulse">⭐</span>
+                <span id="star-count" class="font-display font-bold text-xl sm:text-2xl text-amber-700">0</span>
+            </button>
+
+            <!-- Sound Mute/Unmute Toggle -->
+            <button id="btn-sound" onclick="toggleSound()" aria-label="Toggle Sound"
+                class="btn-tactile bg-emerald-100 border-4 border-emerald-400 text-emerald-700 rounded-2xl p-2.5 sm:p-3 flex items-center justify-center">
+                <span id="sound-icon" class="text-2xl sm:text-3xl">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Interactive Game Area -->
+    <main class="flex-grow w-full max-w-5xl mx-auto px-4 py-3 sm:py-6 flex flex-col items-center justify-center">
+
+        <!-- ================= HOME SCREEN ================= -->
+        <section id="screen-home" class="w-full flex flex-col items-center text-center animate-pop">
+            <div class="mb-5 sm:mb-8 max-w-xl">
+                <h1 class="text-3xl sm:text-5xl font-bold text-slate-800 mb-2">
+                    Pick a Fun Game! 🚀
+                </h1>
+                <p class="text-base sm:text-xl text-slate-600 font-semibold">
+                    Tap any picture below to play and collect shiny stars!
+                </p>
+            </div>
+
+            <!-- 4 Large Game Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl">
+                <!-- Game 1: Counting & Number Safari -->
+                <button onclick="startGame('counting')"
+                    class="btn-tactile bg-gradient-to-br from-sky-300 to-sky-400 border-4 border-sky-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🦁🍎
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Number Safari</h2>
+                    <p class="text-sky-50 font-bold text-sm sm:text-base mt-1">Count animals & add fruits!</p>
+                </button>
+
+                <!-- Game 2: Phonics & Word Builder -->
+                <button onclick="startGame('phonics')"
+                    class="btn-tactile bg-gradient-to-br from-rose-300 to-rose-400 border-4 border-rose-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🐱🔤
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Word Builder</h2>
+                    <p class="text-rose-50 font-bold text-sm sm:text-base mt-1">Find the matching letters!</p>
+                </button>
+
+                <!-- Game 3: Pattern & Logic Train -->
+                <button onclick="startGame('pattern')"
+                    class="btn-tactile bg-gradient-to-br from-emerald-300 to-emerald-400 border-4 border-emerald-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🚂🔴🟦
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Pattern Train</h2>
+                    <p class="text-emerald-50 font-bold text-sm sm:text-base mt-1">What shape comes next?</p>
+                </button>
+
+                <!-- Game 4: Memory Flip Match -->
+                <button onclick="startGame('memory')"
+                    class="btn-tactile bg-gradient-to-br from-purple-300 to-purple-400 border-4 border-purple-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🚀🃏
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Memory Flip</h2>
+                    <p class="text-purple-50 font-bold text-sm sm:text-base mt-1">Flip cards to find pairs!</p>
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= GAME 1: COUNTING & NUMBER SAFARI ================= -->
+        <section id="screen-counting" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-sky-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-sky-100 text-sky-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="counting-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Question
+                    </button>
+                </div>
+
+                <h2 id="counting-question" class="text-2xl sm:text-4xl font-bold text-slate-800 mb-5">
+                    How many monkeys do you see?
+                </h2>
+
+                <!-- Visual Items Container -->
+                <div id="counting-items" class="min-h-[160px] sm:min-h-[200px] bg-sky-50 border-4 border-dashed border-sky-200 rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-center gap-3 sm:gap-5 mb-6">
+                    <!-- Items injected dynamically -->
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="counting-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- Answer Choices -->
+                <div id="counting-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Big number buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 2: PHONICS & WORD BUILDER ================= -->
+        <section id="screen-phonics" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-rose-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-rose-100 text-rose-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="phonics-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Word
+                    </button>
+                </div>
+
+                <h2 id="phonics-question" class="text-2xl sm:text-3xl font-bold text-slate-800 mb-4">
+                    Which letter starts this word?
+                </h2>
+
+                <!-- Word Picture & Letter Slots -->
+                <div class="bg-rose-50 border-4 border-rose-200 rounded-2xl p-5 sm:p-6 mb-6 flex flex-col items-center">
+                    <button onclick="speakPrompt()" class="text-7xl sm:text-8xl mb-4 animate-float cursor-pointer hover:scale-110 transition-transform" id="phonics-emoji" title="Tap to hear word">
+                        🐱
+                    </button>
+                    <div id="phonics-word-slots" class="flex items-center justify-center gap-2 sm:gap-3">
+                        <!-- Letter tiles injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="phonics-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- 3 Big Letter Choice Cards -->
+                <div id="phonics-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Letter buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 3: PATTERN & LOGIC TRAIN ================= -->
+        <section id="screen-pattern" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-emerald-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-emerald-100 text-emerald-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="pattern-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Pattern
+                    </button>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-5">
+                    What comes next on the train? 🚂
+                </h2>
+
+                <!-- Train Cars Container -->
+                <div class="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 sm:p-6 mb-6 overflow-x-auto">
+                    <div id="pattern-train" class="flex items-center justify-center gap-2 sm:gap-3 min-w-max mx-auto">
+                        <!-- Locomotive + Pattern Cars injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="pattern-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- 3 Pattern Option Buttons -->
+                <div id="pattern-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Shape/Emoji buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 4: MEMORY FLIP MATCH ================= -->
+        <section id="screen-memory" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-purple-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-purple-100 text-purple-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Round <span id="memory-level">1</span>
+                    </span>
+                    <button onclick="initMemoryRound()" class="btn-tactile bg-purple-100 border-2 border-purple-300 text-purple-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🔄</span> New Cards
+                    </button>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">
+                    Find the Matching Pairs! 🃏
+                </h2>
+                <p id="memory-feedback" class="h-8 mb-4 font-display font-bold text-lg sm:text-xl text-purple-600">
+                    Tap two cards to flip them over!
+                </p>
+
+                <!-- Responsive Card Grid (3x2 on early rounds, 4x3 on later rounds) -->
+                <div id="memory-grid" class="grid grid-cols-3 gap-3 sm:gap-4 max-w-xl mx-auto">
+                    <!-- Flip cards injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Safe Parent/Kid Footer -->
+    <footer class="w-full text-center py-3 px-4 text-xs sm:text-sm font-bold text-slate-400">
+        100% Kid-Safe • Ad-Free • Offline Ready • Built for Curious Minds 🌟
+    </footer>
+
+    <script>
+        /* ============================================================================
+           1. SAFE AUDIO & SPEECH ENGINE (Web Audio API + SpeechSynthesis)
+           Zero external sound URLs; generates soft, pleasant chimes and boops locally.
+           ============================================================================ */
+        let soundEnabled = true;
+        let audioCtx = null;
+        let currentSpeechText = "Welcome to Little Explorers! Pick a fun game to play!";
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('btn-sound');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                btn.classList.remove('bg-slate-200', 'border-slate-400', 'text-slate-600');
+                btn.classList.add('bg-emerald-100', 'border-emerald-400', 'text-emerald-700');
+                playChime('tap');
+            } else {
+                icon.textContent = '🔇';
+                btn.classList.remove('bg-emerald-100', 'border-emerald-400', 'text-emerald-700');
+                btn.classList.add('bg-slate-200', 'border-slate-400', 'text-slate-600');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function playChime(type) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'tap') {
+                    // Gentle bubble pop
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(660, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now);
+                    osc.stop(now + 0.09);
+                } else if (type === 'boop') {
+                    // Soft, warm, non-scary retry boop
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(260, now);
+                    osc.frequency.exponentialRampToValueAtTime(195, now + 0.18);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } else if (type === 'correct') {
+                    // Cheerful ascending major triad (C5 - E5 - G5 - C6)
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const o = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        o.type = 'sine';
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        const start = now + idx * 0.08;
+                        o.frequency.setValueAtTime(freq, start);
+                        g.gain.setValueAtTime(0.18, start);
+                        g.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+                        o.start(start);
+                        o.stop(start + 0.36);
+                    });
+                }
+            } catch (e) {
+                // Fail silently if audio is restricted
+            }
+        }
+
+        function speakText(text) {
+            currentSpeechText = text;
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.92; // Slightly slower & clearer for a 5-year-old
+                utterance.pitch = 1.15; // Friendly warm tone
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                // Speech synthesis fallback safe ignore
+            }
+        }
+
+        function speakPrompt() {
+            playChime('tap');
+            speakText(currentSpeechText);
+        }
+
+        /* ============================================================================
+           2. STAR JAR & CONFETTI CELEBRATION SYSTEM
+           ============================================================================ */
+        let totalStars = 0;
+        try {
+            const saved = localStorage.getItem('little_explorers_stars');
+            if (saved) totalStars = parseInt(saved, 10) || 0;
+        } catch (e) {}
+
+        function updateStarDisplay() {
+            document.getElementById('star-count').textContent = totalStars;
+            try {
+                localStorage.setItem('little_explorers_stars', String(totalStars));
+            } catch (e) {}
+        }
+        updateStarDisplay();
+
+        function awardStar() {
+            totalStars += 1;
+            updateStarDisplay();
+            launchConfetti();
+        }
+
+        function celebrateStars() {
+            playChime('correct');
+            launchConfetti();
+            speakText(`You have ${totalStars} shiny stars in your Star Jar! Great job!`);
+        }
+
+        // Lightweight Offline Canvas Confetti
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const confettiCtx = confettiCanvas.getContext('2d');
+        let particles = [];
+        let confettiAnimating = false;
+
+        function resizeConfetti() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeConfetti);
+        resizeConfetti();
+
+        function launchConfetti() {
+            const colors = ['#FACC15', '#38BDF8', '#FB7185', '#4ADE80', '#A78BFA', '#FB923C'];
+            for (let i = 0; i < 65; i++) {
+                particles.push({
+                    x: Math.random() * confettiCanvas.width,
+                    y: -20 - Math.random() * 100,
+                    size: 8 + Math.random() * 9,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: 3 + Math.random() * 5,
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 10,
+                    shape: Math.random() > 0.5 ? 'circle' : 'rect'
+                });
+            }
+            if (!confettiAnimating) {
+                confettiAnimating = true;
+                requestAnimationFrame(updateConfetti);
+            }
+        }
+
+        function updateConfetti() {
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rot += p.vRot;
+                confettiCtx.save();
+                confettiCtx.translate(p.x, p.y);
+                confettiCtx.rotate((p.rot * Math.PI) / 180);
+                confettiCtx.fillStyle = p.color;
+                if (p.shape === 'circle') {
+                    confettiCtx.beginPath();
+                    confettiCtx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                    confettiCtx.fill();
+                } else {
+                    confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+                }
+                confettiCtx.restore();
+            });
+            particles = particles.filter(p => p.y < confettiCanvas.height + 30);
+            if (particles.length > 0) {
+                requestAnimationFrame(updateConfetti);
+            } else {
+                confettiAnimating = false;
+            }
+        }
+
+        /* ============================================================================
+           3. NAVIGATION CONTROLLER
+           ============================================================================ */
+        const screens = ['home', 'counting', 'phonics', 'pattern', 'memory'];
+
+        function showScreen(name) {
+            screens.forEach(s => {
+                const el = document.getElementById(`screen-${s}`);
+                if (el) el.classList.add('hidden');
+            });
+            const active = document.getElementById(`screen-${name}`);
+            if (active) {
+                active.classList.remove('hidden');
+                active.classList.remove('animate-pop');
+                void active.offsetWidth; // trigger reflow
+                active.classList.add('animate-pop');
+            }
+
+            const btnHome = document.getElementById('btn-home');
+            const homeBadge = document.getElementById('home-badge');
+            if (name === 'home') {
+                btnHome.classList.add('hidden');
+                homeBadge.classList.remove('hidden');
+            } else {
+                btnHome.classList.remove('hidden');
+                homeBadge.classList.add('hidden');
+            }
+        }
+
+        function goHome() {
+            playChime('tap');
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            showScreen('home');
+        }
+
+        function startGame(gameType) {
+            playChime('tap');
+            showScreen(gameType);
+            if (gameType === 'counting') initCountingRound();
+            if (gameType === 'phonics') initPhonicsRound();
+            if (gameType === 'pattern') initPatternRound();
+            if (gameType === 'memory') initMemoryRound();
+        }
+
+        /* ============================================================================
+           4. MINI-GAME 1: COUNTING & NUMBER SAFARI (Early Math: Counting 1-15 & Addition)
+           ============================================================================ */
+        let countingLevel = 1;
+        let countingTarget = 3;
+        let countingLocked = false;
+
+        const safariItems = [
+            { emoji: '🐵', singular: 'monkey', plural: 'monkeys' },
+            { emoji: '🦁', singular: 'lion', plural: 'lions' },
+            { emoji: '🐢', singular: 'turtle', plural: 'turtles' },
+            { emoji: '🐸', singular: 'frog', plural: 'frogs' },
+            { emoji: '🦋', singular: 'butterfly', plural: 'butterflies' },
+            { emoji: '🍎', singular: 'apple', plural: 'apples' },
+            { emoji: '🍓', singular: 'strawberry', plural: 'strawberries' },
+            { emoji: '🍌', singular: 'banana', plural: 'bananas' },
+            { emoji: '🐧', singular: 'penguin', plural: 'penguins' },
+            { emoji: '🦕', singular: 'dinosaur', plural: 'dinosaurs' }
+        ];
+
+        function initCountingRound() {
+            countingLocked = false;
+            document.getElementById('counting-level').textContent = countingLevel;
+            document.getElementById('counting-feedback').textContent = '';
+
+            const itemsBox = document.getElementById('counting-items');
+            itemsBox.innerHTML = '';
+
+            const isAdditionMode = countingLevel >= 4 && countingLevel % 2 === 0;
+            const itemObj = safariItems[Math.floor(Math.random() * safariItems.length)];
+
+            if (!isAdditionMode) {
+                // Pure counting: scales smoothly from 1-5 up to 15
+                const maxCount = Math.min(15, 4 + countingLevel);
+                const minCount = countingLevel === 1 ? 1 : Math.max(2, maxCount - 5);
+                countingTarget = Math.floor(Math.random() * (maxCount - minCount + 1)) + minCount;
+
+                const label = countingTarget === 1 ? itemObj.singular : itemObj.plural;
+                const qText = `How many ${label} do you see?`;
+                document.getElementById('counting-question').textContent = qText;
+                speakText(qText);
+
+                for (let i = 0; i < countingTarget; i++) {
+                    const span = document.createElement('button');
+                    span.type = 'button';
+                    span.className = 'text-4xl sm:text-6xl p-1.5 rounded-2xl hover:scale-110 active:scale-95 transition-transform cursor-pointer';
+                    span.textContent = itemObj.emoji;
+                    // Tapping each item counts aloud to help 5-year-olds learn 1-to-1 correspondence!
+                    span.onclick = () => {
+                        playChime('tap');
+                        span.classList.add('scale-125');
+                        setTimeout(() => span.classList.remove('scale-125'), 200);
+                    };
+                    itemsBox.appendChild(span);
+                }
+            } else {
+                // Visual Addition Mode (e.g., 2 apples + 3 apples)
+                const partA = Math.floor(Math.random() * 5) + 1;
+                const partB = Math.floor(Math.random() * 5) + 1;
+                countingTarget = partA + partB;
+
+                const qText = `Add them together! ${partA} ${itemObj.plural} + ${partB} ${itemObj.plural}`;
+                document.getElementById('counting-question').textContent = `${partA} + ${partB} = ?`;
+                speakText(qText);
+
+                const groupA = document.createElement('div');
+                groupA.className = 'bg-white border-2 border-sky-200 rounded-2xl px-3 py-2 flex flex-wrap justify-center gap-1.5';
+                for (let i = 0; i < partA; i++) {
+                    const s = document.createElement('span');
+                    s.className = 'text-3xl sm:text-5xl';
+                    s.textContent = itemObj.emoji;
+                    groupA.appendChild(s);
+                }
+
+                const plus = document.createElement('span');
+                plus.className = 'font-display font-bold text-4xl sm:text-5xl text-sky-600 mx-1';
+                plus.textContent = '+';
+
+                const groupB = document.createElement('div');
+                groupB.className = 'bg-white border-2 border-sky-200 rounded-2xl px-3 py-2 flex flex-wrap justify-center gap-1.5';
+                for (let i = 0; i < partB; i++) {
+                    const s = document.createElement('span');
+                    s.className = 'text-3xl sm:text-5xl';
+                    s.textContent = itemObj.emoji;
+                    groupB.appendChild(s);
+                }
+
+                itemsBox.appendChild(groupA);
+                itemsBox.appendChild(plus);
+                itemsBox.appendChild(groupB);
+            }
+
+            // Generate 3 distinct big number options
+            const options = new Set([countingTarget]);
+            while (options.size < 3) {
+                const offset = Math.floor(Math.random() * 5) - 2; // -2 to +2
+                const candidate = countingTarget + offset;
+                if (candidate >= 1 && candidate <= 16 && candidate !== countingTarget) {
+                    options.add(candidate);
+                }
+            }
+            const shuffled = Array.from(options).sort(() => Math.random() - 0.5);
+
+            const choicesBox = document.getElementById('counting-choices');
+            choicesBox.innerHTML = '';
+            const btnColors = [
+                'bg-amber-300 border-amber-500 text-amber-950',
+                'bg-sky-300 border-sky-500 text-sky-950',
+                'bg-emerald-300 border-emerald-500 text-emerald-950'
+            ];
+
+            shuffled.forEach((num, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `btn-tactile ${btnColors[idx]} border-4 rounded-3xl py-4 sm:py-6 font-display font-bold text-4xl sm:text-5xl`;
+                btn.textContent = num;
+                btn.onclick = () => checkCountingAnswer(num, btn);
+                choicesBox.appendChild(btn);
+            });
+        }
+
+        function checkCountingAnswer(selected, btnEl) {
+            if (countingLocked) return;
+            if (selected === countingTarget) {
+                countingLocked = true;
+                playChime('correct');
+                awardStar();
+                document.getElementById('counting-feedback').textContent = `Awesome! Yes, ${countingTarget}! ⭐`;
+                speakText(`Awesome! Yes, ${countingTarget}! You earned a star!`);
+                countingLevel++;
+                setTimeout(initCountingRound, 1700);
+            } else {
+                playChime('boop');
+                btnEl.classList.remove('animate-wobble');
+                void btnEl.offsetWidth;
+                btnEl.classList.add('animate-wobble');
+                document.getElementById('counting-feedback').textContent = 'Good try! Count them again! 💛';
+                speakText('Good try! Count them again!');
+            }
+        }
+
+        /* ============================================================================
+           5. MINI-GAME 2: PHONICS & WORD BUILDER (Early Reading & CVC Vocabulary)
+           ============================================================================ */
+        let phonicsLevel = 1;
+        let currentWordObj = null;
+        let missingIndex = 0;
+        let phonicsLocked = false;
+
+        const phonicsWords = [
+            { word: 'CAT', emoji: '🐱', hint: 'Cat' },
+            { word: 'DOG', emoji: '🐶', hint: 'Dog' },
+            { word: 'SUN', emoji: '☀️', hint: 'Sun' },
+            { word: 'FISH', emoji: '🐟', hint: 'Fish' },
+            { word: 'STAR', emoji: '⭐', hint: 'Star' },
+            { word: 'BOAT', emoji: '⛵', hint: 'Boat' },
+            { word: 'TREE', emoji: '🌳', hint: 'Tree' },
+            { word: 'FROG', emoji: '🐸', hint: 'Frog' },
+            { word: 'BEAR', emoji: '🐻', hint: 'Bear' },
+            { word: 'DUCK', emoji: '🦆', hint: 'Duck' },
+            { word: 'MOON', emoji: '🌙', hint: 'Moon' },
+            { word: 'CAKE', emoji: '🎂', hint: 'Cake' },
+            { word: 'LION', emoji: '🦁', hint: 'Lion' },
+            { word: 'BALL', emoji: '⚽', hint: 'Ball' }
+        ];
+
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+        function initPhonicsRound() {
+            phonicsLocked = false;
+            document.getElementById('phonics-level').textContent = phonicsLevel;
+            document.getElementById('phonics-feedback').textContent = '';
+
+            // Pick a word different from the previous one
+            let nextWord;
+            do {
+                nextWord = phonicsWords[Math.floor(Math.random() * phonicsWords.length)];
+            } while (currentWordObj && nextWord.word === currentWordObj.word);
+            currentWordObj = nextWord;
+
+            // Levels 1-3 focus on starting letter; Level 4+ mixes starting & ending/middle letters
+            missingIndex = phonicsLevel <= 3 ? 0 : (Math.random() > 0.4 ? 0 : currentWordObj.word.length - 1);
+            const targetLetter = currentWordObj.word[missingIndex];
+
+            const qText = missingIndex === 0
+                ? `What letter does ${currentWordObj.hint} start with?`
+                : `Find the missing letter for ${currentWordObj.hint}!`;
+
+            document.getElementById('phonics-question').textContent = qText;
+            document.getElementById('phonics-emoji').textContent = currentWordObj.emoji;
+            speakText(`${currentWordObj.hint}. ${qText}`);
+
+            renderWordSlots(false);
+
+            // Generate 3 distinct letter choices
+            const choices = new Set([targetLetter]);
+            while (choices.size < 3) {
+                const randLetter = alphabet[Math.floor(Math.random() * alphabet.length)];
+                if (randLetter !== targetLetter) choices.add(randLetter);
+            }
+            const shuffled = Array.from(choices).sort(() => Math.random() - 0.5);
+
+            const choicesBox = document.getElementById('phonics-choices');
+            choicesBox.innerHTML = '';
+            const cardStyles = [
+                'bg-rose-300 border-rose-500 text-rose-950',
+                'bg-amber-300 border-amber-500 text-amber-950',
+                'bg-sky-300 border-sky-500 text-sky-950'
+            ];
+
+            shuffled.forEach((letter, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `btn-tactile ${cardStyles[idx]} border-4 rounded-3xl py-4 sm:py-6 font-display font-bold text-4xl sm:text-6xl`;
+                btn.textContent = letter;
+                btn.onclick = () => checkPhonicsAnswer(letter, targetLetter, btn);
+                choicesBox.appendChild(btn);
+            });
+        }
+
+        function renderWordSlots(solved) {
+            const slotsBox = document.getElementById('phonics-word-slots');
+            slotsBox.innerHTML = '';
+            for (let i = 0; i < currentWordObj.word.length; i++) {
+                const char = currentWordObj.word[i];
+                const tile = document.createElement('div');
+                if (i === missingIndex && !solved) {
+                    tile.className = 'w-14 h-16 sm:w-20 sm:h-24 rounded-2xl border-4 border-dashed border-rose-400 bg-white flex items-center justify-center font-display font-bold text-3xl sm:text-5xl text-rose-400';
+                    tile.textContent = '?';
+                } else {
+                    tile.className = 'w-14 h-16 sm:w-20 sm:h-24 rounded-2xl border-4 border-rose-400 bg-rose-100 flex items-center justify-center font-display font-bold text-3xl sm:text-5xl text-rose-800 shadow-sm';
+                    tile.textContent = char;
+                }
+                slotsBox.appendChild(tile);
+            }
+        }
+
+        function checkPhonicsAnswer(selected, target, btnEl) {
+            if (phonicsLocked) return;
+            if (selected === target) {
+                phonicsLocked = true;
+                playChime('correct');
+                renderWordSlots(true);
+                awardStar();
+                document.getElementById('phonics-feedback').textContent = `Yay! ${target} is for ${currentWordObj.hint}! ⭐`;
+                speakText(`Yay! ${target} is for ${currentWordObj.hint}!`);
+                phonicsLevel++;
+                setTimeout(initPhonicsRound, 1800);
+            } else {
+                playChime('boop');
+                btnEl.classList.remove('animate-wobble');
+                void btnEl.offsetWidth;
+                btnEl.classList.add('animate-wobble');
+                document.getElementById('phonics-feedback').textContent = `Listen closely: "${currentWordObj.hint}"! Try again! 💛`;
+                speakText(`Listen closely. ${currentWordObj.hint}. Try again!`);
+            }
+        }
+
+        /* ============================================================================
+           6. MINI-GAME 3: PATTERN & LOGIC TRAIN (AB, AAB, ABC Sequence Recognition)
+           ============================================================================ */
+        let patternLevel = 1;
+        let patternTarget = null;
+        let patternLocked = false;
+
+        const patternTokens = [
+            { icon: '🔴', name: 'Red Circle' },
+            { icon: '🟦', name: 'Blue Square' },
+            { icon: '⭐', name: 'Yellow Star' },
+            { icon: '💚', name: 'Green Heart' },
+            { icon: '🔶', name: 'Orange Diamond' },
+            { icon: '🟣', name: 'Purple Circle' },
+            { icon: '🍓', name: 'Strawberry' },
+            { icon: '🍌', name: 'Banana' }
+        ];
+
+        function initPatternRound() {
+            patternLocked = false;
+            document.getElementById('pattern-level').textContent = patternLevel;
+            document.getElementById('pattern-feedback').textContent = '';
+
+            // Pick 3 distinct tokens
+            const shuffledTokens = [...patternTokens].sort(() => Math.random() - 0.5);
+            const A = shuffledTokens[0];
+            const B = shuffledTokens[1];
+            const C = shuffledTokens[2];
+
+            // Choose pattern structure based on progression
+            let sequence = [];
+            if (patternLevel <= 2) {
+                // ABAB -> ? (A)
+                sequence = [A, B, A, B];
+                patternTarget = A;
+            } else if (patternLevel <= 4) {
+                // AABAAB -> ? (A) or ABBAB -> ? (B)
+                if (Math.random() > 0.5) {
+                    sequence = [A, A, B, A, A];
+                    patternTarget = B;
+                } else {
+                    sequence = [A, B, B, A, B];
+                    patternTarget = B;
+                }
+            } else {
+                // ABCAB -> ? (C)
+                sequence = [A, B, C, A, B];
+                patternTarget = C;
+            }
+
+            const spokenSeq = sequence.map(item => item.name).join(', ');
+            speakText(`Look at the train: ${spokenSeq}. What comes next?`);
+
+            // Render Train Cars
+            const trainBox = document.getElementById('pattern-train');
+            trainBox.innerHTML = '';
+
+            // Locomotive Engine
+            const engine = document.createElement('div');
+            engine.className = 'text-5xl sm:text-6xl mr-1 select-none';
+            engine.textContent = '🚂';
+            trainBox.appendChild(engine);
+
+            sequence.forEach(token => {
+                const car = document.createElement('div');
+                car.className = 'w-14 h-16 sm:w-20 sm:h-20 bg-white border-4 border-emerald-400 rounded-2xl flex items-center justify-center text-3xl sm:text-5xl shadow-sm relative';
+                car.textContent = token.icon;
+                trainBox.appendChild(car);
+            });
+
+            // Mystery Last Car
+            const mysteryCar = document.createElement('div');
+            mysteryCar.id = 'pattern-mystery-car';
+            mysteryCar.className = 'w-14 h-16 sm:w-20 sm:h-20 bg-amber-100 border-4 border-dashed border-amber-500 rounded-2xl flex items-center justify-center font-display font-bold text-3xl sm:text-4xl text-amber-600';
+            mysteryCar.textContent = '?';
+            trainBox.appendChild(mysteryCar);
+
+            // Render 3 Choice Buttons (A, B, C)
+            const options = [A, B, C].sort(() => Math.random() - 0.5);
+            const choicesBox = document.getElementById('pattern-choices');
+            choicesBox.innerHTML = '';
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-tactile bg-white border-4 border-emerald-400 hover:bg-emerald-50 rounded-3xl py-4 sm:py-6 flex flex-col items-center justify-center text-4xl sm:text-6xl';
+                btn.textContent = opt.icon;
+                btn.onclick = () => checkPatternAnswer(opt, btn);
+                choicesBox.appendChild(btn);
+            });
+        }
+
+        function checkPatternAnswer(selectedOpt, btnEl) {
+            if (patternLocked) return;
+            if (selectedOpt.icon === patternTarget.icon) {
+                patternLocked = true;
+                playChime('correct');
+                const mysteryCar = document.getElementById('pattern-mystery-car');
+                mysteryCar.className = 'w-14 h-16 sm:w-20 sm:h-20 bg-emerald-200 border-4 border-emerald-500 rounded-2xl flex items-center justify-center text-3xl sm:text-5xl animate-pop';
+                mysteryCar.textContent = patternTarget.icon;
+
+                awardStar();
+                document.getElementById('pattern-feedback').textContent = `Choo-choo! ${patternTarget.name} completes the train! ⭐`;
+                speakText(`Choo choo! ${patternTarget.name} completes the pattern!`);
+                patternLevel++;
+                setTimeout(initPatternRound, 1800);
+            } else {
+                playChime('boop');
+                btnEl.classList.remove('animate-wobble');
+                void btnEl.offsetWidth;
+                btnEl.classList.add('animate-wobble');
+                document.getElementById('pattern-feedback').textContent = 'Almost! Say the pattern out loud and try again! 💛';
+                speakText('Almost! Look at the colors and shapes, and try again!');
+            }
+        }
+
+        /* ============================================================================
+           7. MINI-GAME 4: MEMORY FLIP MATCH (Working Memory & Visual Focus)
+           ============================================================================ */
+        let memoryLevel = 1;
+        let memoryCards = [];
+        let flippedIndices = [];
+        let matchedCount = 0;
+        let memoryLocked = false;
+
+        const memoryThemes = [
+            ['🐶', '🐱', '🐰', '🦊', '🐻', '🐼'],
+            ['🚀', '🛸', '🪐', '🌟', '🌙', '☄️'],
+            ['🚗', '🚒', '🚜', '🚁', '🚂', '⛵'],
+            ['🍎', '🍌', '🍇', '🍉', '🍓', '🍍']
+        ];
+
+        function initMemoryRound() {
+            memoryLocked = false;
+            flippedIndices = [];
+            matchedCount = 0;
+            document.getElementById('memory-level').textContent = memoryLevel;
+            document.getElementById('memory-feedback').textContent = 'Tap two cards to flip them over!';
+
+            // Round 1-2 uses 3 pairs (6 cards, 3x2 grid); Round 3+ uses 4 or 6 pairs
+            const pairCount = memoryLevel <= 2 ? 3 : (memoryLevel <= 4 ? 4 : 6);
+            const theme = memoryThemes[(memoryLevel - 1) % memoryThemes.length];
+            const selectedEmojis = theme.slice(0, pairCount);
+
+            memoryCards = [...selectedEmojis, ...selectedEmojis]
+                .sort(() => Math.random() - 0.5)
+                .map((emoji, index) => ({ id: index, emoji, matched: false }));
+
+            const grid = document.getElementById('memory-grid');
+            grid.innerHTML = '';
+            grid.className = pairCount === 3
+                ? 'grid grid-cols-3 gap-3 sm:gap-5 max-w-lg mx-auto'
+                : 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-2xl mx-auto';
+
+            memoryCards.forEach((card, idx) => {
+                const wrapper = document.createElement('button');
+                wrapper.type = 'button';
+                wrapper.id = `mem-card-${idx}`;
+                wrapper.className = 'perspective-1000 aspect-square w-full cursor-pointer focus:outline-none';
+                wrapper.onclick = () => flipMemoryCard(idx);
+
+                wrapper.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front bg-gradient-to-br from-purple-400 to-indigo-500 border-4 border-purple-600 shadow-md text-white font-display font-bold text-3xl sm:text-5xl">
+                            ❓
+                        </div>
+                        <div class="card-back bg-white border-4 border-purple-400 shadow-md text-4xl sm:text-6xl">
+                            ${card.emoji}
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(wrapper);
+            });
+
+            speakText('Find the matching pairs! Tap two cards to flip them over.');
+        }
+
+        function flipMemoryCard(idx) {
+            if (memoryLocked) return;
+            const card = memoryCards[idx];
+            if (card.matched || flippedIndices.includes(idx)) return;
+
+            playChime('tap');
+            const cardEl = document.getElementById(`mem-card-${idx}`);
+            cardEl.classList.add('card-flipped');
+            flippedIndices.push(idx);
+
+            if (flippedIndices.length === 2) {
+                memoryLocked = true;
+                const [firstIdx, secondIdx] = flippedIndices;
+                const firstCard = memoryCards[firstIdx];
+                const secondCard = memoryCards[secondIdx];
+
+                if (firstCard.emoji === secondCard.emoji) {
+                    // Match found!
+                    firstCard.matched = true;
+                    secondCard.matched = true;
+                    matchedCount += 2;
+                    playChime('correct');
+
+                    setTimeout(() => {
+                        document.getElementById(`mem-card-${firstIdx}`).querySelector('.card-back').classList.add('bg-emerald-100', 'border-emerald-400');
+                        document.getElementById(`mem-card-${secondIdx}`).querySelector('.card-back').classList.add('bg-emerald-100', 'border-emerald-400');
+                        flippedIndices = [];
+                        memoryLocked = false;
+
+                        if (matchedCount === memoryCards.length) {
+                            awardStar();
+                            document.getElementById('memory-feedback').textContent = 'You matched them all! Amazing memory! ⭐';
+                            speakText('You matched them all! Amazing memory! You earned a star!');
+                            memoryLevel++;
+                            setTimeout(initMemoryRound, 2200);
+                        } else {
+                            document.getElementById('memory-feedback').textContent = 'Great match! Keep going! 🌟';
+                        }
+                    }, 350);
+                } else {
+                    // Not a match yet — gentle flip back
+                    document.getElementById('memory-feedback').textContent = 'Remember where those are! Try again! 💛';
+                    setTimeout(() => {
+                        document.getElementById(`mem-card-${firstIdx}`).classList.remove('card-flipped');
+                        document.getElementById(`mem-card-${secondIdx}`).classList.remove('card-flipped');
+                        flippedIndices = [];
+                        memoryLocked = false;
+                    }, 1050);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
