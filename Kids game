@@ -1,0 +1,395 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Little Explorers - Fun Learning Game</title>
+    <!-- Tailwind CSS for responsive layout and modern utility classes -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Nunito for playful, highly legible child-friendly typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styling for tactile child-friendly buttons, smooth animations, and card flips */
+        :root {
+            --bg-cream: #FFFDF7;
+            --primary-sky: #38BDF8;
+            --primary-sun: #FACC15;
+            --primary-grass: #4ADE80;
+            --primary-coral: #FB7185;
+            --primary-grape: #A78BFA;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: var(--bg-cream);
+            background-image: 
+                radial-gradient(#BAE6FD 2px, transparent 2px),
+                radial-gradient(#FDE68A 2px, #FFFDF7 2px);
+            background-size: 48px 48px;
+            background-position: 0 0, 24px 24px;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* 3D Tactile Pushable Buttons */
+        .btn-tactile {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-tactile:hover {
+            transform: translateY(-2px);
+        }
+        .btn-tactile:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* Gentle Wobble for Incorrect Taps (Encouraging, never harsh) */
+        @keyframes gentleWobble {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            20% { transform: rotate(-6deg) scale(0.97); }
+            40% { transform: rotate(6deg) scale(0.97); }
+            60% { transform: rotate(-4deg) scale(0.99); }
+            80% { transform: rotate(4deg) scale(0.99); }
+        }
+        .animate-wobble {
+            animation: gentleWobble 0.55s ease-in-out;
+        }
+
+        /* Celebratory Pop & Bounce */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.12); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        /* Memory Card 3D Flip Styles */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+        .card-flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Confetti Particle Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- Confetti Canvas for Celebrations -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Top Safe Navigation Bar -->
+    <header class="w-full max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3 z-10">
+        <!-- Home Button (Hidden on Home Screen) -->
+        <button id="btn-home" onclick="goHome()" aria-label="Back to Home"
+            class="hidden btn-tactile bg-white border-4 border-sky-300 text-sky-600 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-2 font-display font-bold text-lg sm:text-xl shadow-md">
+            <span class="text-2xl sm:text-3xl">🏠</span>
+            <span>Home</span>
+        </button>
+
+        <!-- Title Badge on Home Screen -->
+        <div id="home-badge" class="flex items-center gap-2 bg-white/90 backdrop-blur border-4 border-amber-300 rounded-2xl px-4 py-2 shadow-sm">
+            <span class="text-2xl sm:text-3xl">🌈</span>
+            <span class="font-display font-bold text-lg sm:text-2xl text-amber-600 tracking-wide">Little Explorers</span>
+        </div>
+
+        <!-- Right Controls: Star Jar Counter & Audio Toggle -->
+        <div class="flex items-center gap-2.5 sm:gap-4">
+            <!-- Star Jar Display -->
+            <button onclick="celebrateStars()" title="Your Star Jar!"
+                class="btn-tactile bg-amber-100 border-4 border-amber-400 rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl animate-pulse">⭐</span>
+                <span id="star-count" class="font-display font-bold text-xl sm:text-2xl text-amber-700">0</span>
+            </button>
+
+            <!-- Sound Mute/Unmute Toggle -->
+            <button id="btn-sound" onclick="toggleSound()" aria-label="Toggle Sound"
+                class="btn-tactile bg-emerald-100 border-4 border-emerald-400 text-emerald-700 rounded-2xl p-2.5 sm:p-3 flex items-center justify-center">
+                <span id="sound-icon" class="text-2xl sm:text-3xl">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Interactive Game Area -->
+    <main class="flex-grow w-full max-w-5xl mx-auto px-4 py-3 sm:py-6 flex flex-col items-center justify-center">
+
+        <!-- ================= HOME SCREEN ================= -->
+        <section id="screen-home" class="w-full flex flex-col items-center text-center animate-pop">
+            <div class="mb-5 sm:mb-8 max-w-xl">
+                <h1 class="text-3xl sm:text-5xl font-bold text-slate-800 mb-2">
+                    Pick a Fun Game! 🚀
+                </h1>
+                <p class="text-base sm:text-xl text-slate-600 font-semibold">
+                    Tap any picture below to play and collect shiny stars!
+                </p>
+            </div>
+
+            <!-- 4 Large Game Cards Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 w-full max-w-4xl">
+                <!-- Game 1: Counting & Number Safari -->
+                <button onclick="startGame('counting')"
+                    class="btn-tactile bg-gradient-to-br from-sky-300 to-sky-400 border-4 border-sky-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🦁🍎
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Number Safari</h2>
+                    <p class="text-sky-50 font-bold text-sm sm:text-base mt-1">Count animals & add fruits!</p>
+                </button>
+
+                <!-- Game 2: Phonics & Word Builder -->
+                <button onclick="startGame('phonics')"
+                    class="btn-tactile bg-gradient-to-br from-rose-300 to-rose-400 border-4 border-rose-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🐱🔤
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Word Builder</h2>
+                    <p class="text-rose-50 font-bold text-sm sm:text-base mt-1">Find the matching letters!</p>
+                </button>
+
+                <!-- Game 3: Pattern & Logic Train -->
+                <button onclick="startGame('pattern')"
+                    class="btn-tactile bg-gradient-to-br from-emerald-300 to-emerald-400 border-4 border-emerald-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🚂🔴🟦
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Pattern Train</h2>
+                    <p class="text-emerald-50 font-bold text-sm sm:text-base mt-1">What shape comes next?</p>
+                </button>
+
+                <!-- Game 4: Memory Flip Match -->
+                <button onclick="startGame('memory')"
+                    class="btn-tactile bg-gradient-to-br from-purple-300 to-purple-400 border-4 border-purple-500 rounded-3xl p-5 sm:p-7 flex flex-col items-center justify-center text-white group">
+                    <div class="bg-white/95 rounded-2xl p-3 sm:p-4 mb-3 shadow-inner text-5xl sm:text-6xl group-hover:scale-110 transition-transform">
+                        🚀🃏
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-bold drop-shadow-sm">Memory Flip</h2>
+                    <p class="text-purple-50 font-bold text-sm sm:text-base mt-1">Flip cards to find pairs!</p>
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= GAME 1: COUNTING & NUMBER SAFARI ================= -->
+        <section id="screen-counting" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-sky-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-sky-100 text-sky-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="counting-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Question
+                    </button>
+                </div>
+
+                <h2 id="counting-question" class="text-2xl sm:text-4xl font-bold text-slate-800 mb-5">
+                    How many monkeys do you see?
+                </h2>
+
+                <!-- Visual Items Container -->
+                <div id="counting-items" class="min-h-[160px] sm:min-h-[200px] bg-sky-50 border-4 border-dashed border-sky-200 rounded-2xl p-4 sm:p-6 flex flex-wrap items-center justify-center gap-3 sm:gap-5 mb-6">
+                    <!-- Items injected dynamically -->
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="counting-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- Answer Choices -->
+                <div id="counting-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Big number buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 2: PHONICS & WORD BUILDER ================= -->
+        <section id="screen-phonics" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-rose-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-rose-100 text-rose-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="phonics-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Word
+                    </button>
+                </div>
+
+                <h2 id="phonics-question" class="text-2xl sm:text-3xl font-bold text-slate-800 mb-4">
+                    Which letter starts this word?
+                </h2>
+
+                <!-- Word Picture & Letter Slots -->
+                <div class="bg-rose-50 border-4 border-rose-200 rounded-2xl p-5 sm:p-6 mb-6 flex flex-col items-center">
+                    <button onclick="speakPrompt()" class="text-7xl sm:text-8xl mb-4 animate-float cursor-pointer hover:scale-110 transition-transform" id="phonics-emoji" title="Tap to hear word">
+                        🐱
+                    </button>
+                    <div id="phonics-word-slots" class="flex items-center justify-center gap-2 sm:gap-3">
+                        <!-- Letter tiles injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="phonics-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- 3 Big Letter Choice Cards -->
+                <div id="phonics-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Letter buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 3: PATTERN & LOGIC TRAIN ================= -->
+        <section id="screen-pattern" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-emerald-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-emerald-100 text-emerald-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Level <span id="pattern-level">1</span>
+                    </span>
+                    <button onclick="speakPrompt()" class="btn-tactile bg-amber-100 border-2 border-amber-400 text-amber-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🗣️</span> Hear Pattern
+                    </button>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-5">
+                    What comes next on the train? 🚂
+                </h2>
+
+                <!-- Train Cars Container -->
+                <div class="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 sm:p-6 mb-6 overflow-x-auto">
+                    <div id="pattern-train" class="flex items-center justify-center gap-2 sm:gap-3 min-w-max mx-auto">
+                        <!-- Locomotive + Pattern Cars injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Encouraging Feedback Banner -->
+                <div id="pattern-feedback" class="h-9 mb-3 font-display font-bold text-xl sm:text-2xl text-emerald-600"></div>
+
+                <!-- 3 Pattern Option Buttons -->
+                <div id="pattern-choices" class="grid grid-cols-3 gap-3 sm:gap-6 max-w-lg mx-auto">
+                    <!-- Shape/Emoji buttons injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= GAME 4: MEMORY FLIP MATCH ================= -->
+        <section id="screen-memory" class="hidden w-full max-w-3xl flex flex-col items-center text-center">
+            <div class="bg-white border-4 border-purple-300 rounded-3xl p-5 sm:p-8 w-full shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="bg-purple-100 text-purple-700 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Round <span id="memory-level">1</span>
+                    </span>
+                    <button onclick="initMemoryRound()" class="btn-tactile bg-purple-100 border-2 border-purple-300 text-purple-800 px-3.5 py-1.5 rounded-full font-bold text-sm sm:text-base flex items-center gap-1.5">
+                        <span>🔄</span> New Cards
+                    </button>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">
+                    Find the Matching Pairs! 🃏
+                </h2>
+                <p id="memory-feedback" class="h-8 mb-4 font-display font-bold text-lg sm:text-xl text-purple-600">
+                    Tap two cards to flip them over!
+                </p>
+
+                <!-- Responsive Card Grid (3x2 on early rounds, 4x3 on later rounds) -->
+                <div id="memory-grid" class="grid grid-cols-3 gap-3 sm:gap-4 max-w-xl mx-auto">
+                    <!-- Flip cards injected dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Safe Parent/Kid Footer -->
+    <footer class="w-full text-center py-3 px-4 text-xs sm:text-sm font-bold text-slate-400">
+        100% Kid-Safe • Ad-Free • Offline Ready • Built for Curious Minds 🌟
+    </footer>
+
+    <script>
+        /* ============================================================================
+           1. SAFE AUDIO & SPEECH ENGINE (Web Audio API + SpeechSynthesis)
+           Zero external sound URLs; generates soft, pleasant chimes and boops locally.
+           ============================================================================ */
+        let soundEnabled = true;
+        let audioCtx = null;
+        let currentSpeechText = "Welcome to Little Explorers! Pick a fun game to play!";
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('btn-sound');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                btn.classList.remove('bg-slate-200', 'border-slate-400', 'text-slate-600');
+                btn.classList.add('bg-emerald-100', 'border-emerald-400', 'text-emerald-700');
+                playChime('tap');
+            } else {
+                icon.textContent = '🔇';
+                btn.classList.remove('bg-emerald-100', 'border-emerald-400', 'text-emerald-700');
+                btn.classList.add('bg-slate-200', 'border-slate-400', 'text-slate-600');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function playChime(type) {
+            if (!
